@@ -4,13 +4,13 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
-namespace TestSystem.Infrastructure.Helpers
+namespace Win32API
 {
     /// <summary>
     /// Tiện ích Win32 API — gọi thẳng từ bất kỳ class nào, không cần new.
     /// Bao gồm: tìm cửa sổ, click chuột, gửi text, gửi phím, đọc text control.
     /// </summary>
-    public static class Win32Helper
+    public static partial class Win32Helper
     {
         // ─────────────────────────────────────────────────────────────
         // P/Invoke declarations
@@ -339,6 +339,19 @@ namespace TestSystem.Infrastructure.Helpers
             }
         }
 
+
+        /// <summary>
+        /// Nhấn đơn 1 phím bằng keybd_event — dùng khi app đang trong
+        /// menu mode hoặc dialog mode (SendMessage WM_KEYDOWN không ăn).
+        /// Cửa sổ đích phải đang được focus.
+        /// </summary>
+        public static void PressKey(byte vk, int delayMs = 50)
+        {
+            keybd_event(vk, 0, KEYEVENTF_KEYDOWN, UIntPtr.Zero);
+            Thread.Sleep(delayMs);
+            keybd_event(vk, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+        }
+
         /// <summary>Nhấn Enter.</summary>
         public static void SendEnter(IntPtr hWnd) => SendKey(hWnd, VK_RETURN);
 
@@ -598,5 +611,70 @@ namespace TestSystem.Infrastructure.Helpers
             }
             return IntPtr.Zero; // không dùng null
         }
+    }
+    public class WindowElement
+    {
+        public IntPtr Handle { get; init; }   // HWND — dùng cho mọi Win32 call
+        public string ClassName { get; init; }   // "Button", "Edit", "ComboBox"...
+        public string Text { get; init; }   // WindowText / label
+        public int ControlId { get; init; }   // ID nội bộ (GetDlgCtrlID)
+        public IntPtr Parent { get; init; }   // HWND của cha
+        public int ProcessId { get; init; }
+        public string ProcessName { get; init; }
+        public System.Drawing.Rectangle Rect { get; init; }   // vị trí trên màn hình
+        public bool IsVisible { get; init; }
+        public bool IsEnabled { get; init; }
+        public int IndexAmongSiblings { get; init; }       // thứ tự trong cùng cha
+
+        public bool IsValid => Handle != IntPtr.Zero;
+
+        public override string ToString() =>
+            $"[0x{Handle.ToInt64():X}] Class=\"{ClassName}\" Text=\"{Text}\" " +
+            $"CtrlId={ControlId} Idx={IndexAmongSiblings} " +
+            $"Pid={ProcessId}({ProcessName}) Rect={Rect} " +
+            $"Visible={IsVisible} Enabled={IsEnabled}";
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // 2. Tiêu chí tìm kiếm — truyền những gì bạn biết, bỏ qua phần còn lại
+    // ──────────────────────────────────────────────────────────────
+
+    public class ElementQuery
+    {
+        /// <summary>Class name chính xác. Ví dụ: "Button", "Edit".</summary>
+        public string ClassName { get; set; }
+
+        /// <summary>Text chứa chuỗi này (không phân biệt hoa thường).</summary>
+        public string TextContains { get; set; }
+
+        /// <summary>Text khớp chính xác (không phân biệt hoa thường).</summary>
+        public string TextExact { get; set; }
+
+        /// <summary>
+        /// Text khớp sau khi strip ký tự & (access key).
+        /// Dùng cho button dialog của Windows như "Do&n't Save".
+        /// </summary>
+        public string TextStripped { get; set; }
+
+        /// <summary>Control ID (GetDlgCtrlID). Ổn định nhất — không đổi theo ngôn ngữ.</summary>
+        public int? ControlId { get; set; }
+
+        /// <summary>Chỉ tìm trong cha này. Nếu null → tìm toàn bộ desktop.</summary>
+        public IntPtr? Parent { get; set; }
+
+        /// <summary>Chỉ lấy visible control.</summary>
+        public bool OnlyVisible { get; set; } = true;
+
+        /// <summary>Chỉ lấy enabled control.</summary>
+        public bool OnlyEnabled { get; set; } = false;
+
+        /// <summary>
+        /// Lấy kết quả thứ N (0-based) khi có nhiều control thỏa mãn.
+        /// Ví dụ: 3 nút "OK" → Index=1 lấy cái thứ 2.
+        /// </summary>
+        public int Index { get; set; } = 0;
+
+        /// <summary>Chỉ tìm trong process này (theo tên, ví dụ "notepad").</summary>
+        public string ProcessName { get; set; }
     }
 }

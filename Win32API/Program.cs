@@ -1,7 +1,8 @@
 ﻿using System;
 using System.Diagnostics;
 using System.Threading;
-using TestSystem.Infrastructure.Helpers;
+using Win32API;
+
 
 namespace Demo
 {
@@ -16,7 +17,7 @@ namespace Demo
             "Random line: " + Guid.NewGuid().ToString(),
         };
 
-        static void Main()
+        static void Main1()
         {
             Console.OutputEncoding = System.Text.Encoding.UTF8;
             Console.InputEncoding = System.Text.Encoding.UTF8;
